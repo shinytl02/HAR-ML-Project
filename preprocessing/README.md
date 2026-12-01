@@ -75,3 +75,19 @@ Files:
 `Data_preprocessing.ipynb`
 
 The notebook can be executed in Google Colab after connecting the shared Google Drive folder.
+
+## 8. 4-Sensor Fusion (added)
+
+`sensor_fusion/` extends the shared 91-feature data to 364 features.
+
+| Item | Description |
+|---|---|
+| Sensors | Watch accelerometer, watch gyroscope, phone accelerometer, phone gyroscope |
+| Alignment | ARFF windows aligned by (subject, activity, index within activity) with proportional mapping |
+| Data issue | Phone-accelerometer ARFF files of subjects 1611, 1612, 1613, 1615, 1616, 1617 are byte-identical to subject 1610 → set to NaN to prevent leakage |
+| Missing rows | Imputed with training-set medians inside each model pipeline |
+| Output | `data/WISDM_Processed_AllSensors/` (same rows, labels and split as `WISDM_Processed`) |
+
+- `exp7_all_sensors.ipynb`: builds the 364-feature dataset (Colab)
+- `exp6_accel_gyro.ipynb`: intermediate step (watch accelerometer + gyroscope, 182 features)
+- `parse.py`, `merge.py`, `merge_all.py`: local reference implementation of the same alignment
