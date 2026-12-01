@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>HAR Live · Team3</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #181b22; --line: #262a33; --text: #e9ecf1; --muted: #8a93a3;
+    --walk: #4f9dff; --jog: #ff6b5e; --stairs: #f5b83d; --sit: #9b7bff; --stand: #3ccf91;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif; }
+  body { min-height: 100dvh; padding: env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom)); max-width: 480px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: 18px 2px 14px; }
+  header h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
+  header span { font-size: 12px; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; margin-bottom: 12px; }
+  #now { text-align: center; padding: 28px 18px 22px; }
+  #now .icon { font-size: 64px; line-height: 1; height: 72px; }
+  #now .label { font-size: 34px; font-weight: 800; margin-top: 10px; letter-spacing: -0.5px; }
+  #now .en { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  #now .conf { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .bars .row { display: grid; grid-template-columns: 64px 1fr 44px; align-items: center; gap: 10px; margin: 9px 0; font-size: 14px; }
+  .bars .track { height: 10px; background: #0f1115; border-radius: 6px; overflow: hidden; }
+  .bars .fill { height: 100%; width: 0; border-radius: 6px; transition: width .35s ease; }
+  .bars .pct { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  h2 { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 10px; }
+  #timeline { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: #0f1115; }
+  #timeline div { flex: 1; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; }
+  #summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+  #summary b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  #summary span { font-size: 11px; color: var(--muted); }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+  button { font: inherit; font-size: 15px; font-weight: 700; border: 0; border-radius: 12px; padding: 15px; color: #0f1115; background: var(--text); cursor: pointer; }
+  button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .45; }
+  .opts { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); padding: 2px 4px 12px; }
+  .opts label { display: flex; align-items: center; gap: 6px; }
+  #status { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+  #status.err { color: var(--jog); }
+  .guide { font-size: 13px; color: var(--muted); line-height: 1.65; }
+  .guide b { color: var(--text); }
+  footer { font-size: 11px; color: #5b6372; text-align: center; margin-top: 16px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header><h1>HAR Live</h1><span>Team3 · 기계학습 프로젝트</span></header>
+
+<section class="card" id="now">
+  <div class="icon" id="icon">📱</div>
+  <div class="label" id="label">대기 중</div>
+  <div class="en" id="label-en">Press Start</div>
+  <div class="conf" id="conf">&nbsp;</div>
+</section>
+
+<div class="controls">
+  <button id="start">시작</button>
+  <button id="demo" class="secondary">데모 재생</button>
+</div>
+<div class="opts">
+  <label><input type="checkbox" id="speak"> 행동 바뀌면 음성 안내</label>
+  <span id="rate">— Hz</span>
+</div>
+
+<section class="card bars" id="bars"></section>
+
+<section class="card">
+  <h2>최근 2분 타임라인</h2>
+  <div id="timeline"></div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<section class="card">
+  <h2>누적 시간 (초)</h2>
+  <div id="summary"></div>
+</section>
+
+<section class="card guide" id="guide">
+  <b>사용 방법</b><br>
+  1. <b>시작</b>을 누르고 센서 권한을 허용하세요 (아이폰).<br>
+  2. 폰을 <b>바지 앞주머니에 세로로</b> 넣으세요.<br>
+  3. 걷기·조깅·계단·앉기·서기를 해보세요. 5초 데이터로 1초마다 판단합니다.<br>
+  4. 화면이 꺼지지 않도록 유지됩니다. 꺼내서 타임라인을 확인하세요.<br>
+  센서가 없는 노트북에서는 <b>데모 재생</b>으로 WISDM 실제 데이터를 재생해 볼 수 있습니다.
+</section>
+
+<p id="status"></p>
+
+<footer>
+  WISDM 스마트폰 센서 · 49명 학습 (데모 참가자 1명 제외) · 참가자 단위 10-fold 교차검증 정확도 0.91<br>
+  Random Forest 40 trees · 5초 윈도우 · 68개 특징 · 모든 계산은 이 기기 안에서 실행
+</footer>
+
+<script>/*__HAR_JS__*/</script>
+<script>
+const MODEL = /*__MODEL__*/;
+const DEMO = /*__DEMO__*/;
+
+const KO = { Walking: '걷기', Jogging: '조깅', Stairs: '계단', Sitting: '앉기', Standing: '서기' };
+const ICON = { Walking: '🚶', Jogging: '🏃', Stairs: '🪜', Sitting: '🪑', Standing: '🧍' };
+const COLOR = { Walking: 'var(--walk)', Jogging: 'var(--jog)', Stairs: 'var(--stairs)', Sitting: 'var(--sit)', Standing: 'var(--stand)' };
+const ORDER = ['Walking', 'Jogging', 'Stairs', 'Sitting', 'Standing'];
+const WIN_MS = 5000, STEP_MS = 1000, TL_LEN = 120;
+
+const $ = (id) => document.getElementById(id);
+const accBuf = [], gyrBuf = [];
+let running = false, timer = null, demoTimer = null, wakeLock = null;
+let smooth = null, lastLabel = null, history = [], totals = Object.fromEntries(ORDER.map((k) => [k, 0]));
+let evtCount = 0, evtT0 = 0;
+
+// ---------- UI ----------
+$('bars').innerHTML = ORDER.map((k) => `
+  <div class="row"><span>${KO[k]}</span><div class="track"><div class="fill" id="bar-${k}" style="background:${COLOR[k]}"></div></div><span class="pct" id="pct-${k}">0%</span></div>`).join('');
+$('legend').innerHTML = ORDER.map((k) => `<span><i style="background:${COLOR[k]}"></i>${KO[k]}</span>`).join('');
+$('summary').innerHTML = ORDER.map((k) => `<div><b id="sum-${k}">0</b><span>${KO[k]}</span></div>`).join('');
+renderTimeline();
+
+function status(msg, err = false) { $('status').textContent = msg; $('status').className = err ? 'err' : ''; }
+
+function render(proba) {
+  const p = Object.fromEntries(MODEL.classes.map((c, i) => [c, proba[i]]));
+  const top = ORDER.reduce((a, b) => (p[a] >= p[b] ? a : b));
+  $('icon').textContent = ICON[top]; $('label').textContent = KO[top]; $('label-en').textContent = top;
+  $('conf').textContent = `확신도 ${(p[top] * 100).toFixed(0)}%`;
+  ORDER.forEach((k) => { $('bar-' + k).style.width = (p[k] * 100).toFixed(1) + '%'; $('pct-' + k).textContent = (p[k] * 100).toFixed(0) + '%'; });
+  history.push(top); if (history.length > TL_LEN) history.shift();
+  totals[top] += STEP_MS / 1000; ORDER.forEach((k) => ($('sum-' + k).textContent = Math.round(totals[k])));
+  renderTimeline();
+  if (top !== lastLabel && $('speak').checked && 'speechSynthesis' in window) {
+    const u = new SpeechSynthesisUtterance(KO[top]); u.lang = 'ko-KR'; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  lastLabel = top;
+}
+function renderTimeline() {
+  const cells = Array(TL_LEN - history.length).fill('').concat(history);
+  $('timeline').innerHTML = cells.map((k) => `<div style="background:${k ? COLOR[k] : 'transparent'}"></div>`).join('');
+}
+function classify(acc, gyr) {
+  const proba = HAR.predictProba(MODEL, HAR.windowFeatures(acc, gyr));
+  smooth = smooth ? smooth.map((v, i) => 0.5 * v + 0.5 * proba[i]) : proba;   // 지수 평활로 깜빡임 완화
+  render(smooth);
+}
+
+// ---------- 실시간 센서 ----------
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity, r = e.rotationRate, t = performance.now();
+  if (!a || a.x === null) return;
+  accBuf.push([t, [a.x, a.y, a.z]]);
+  if (r && r.alpha !== null) {
+    const d2r = Math.PI / 180;                                   // deg/s → rad/s
+    gyrBuf.push([t, [r.beta * d2r, r.gamma * d2r, r.alpha * d2r]]);
+  }
+  evtCount++;
+  while (accBuf.length && accBuf[0][0] < t - WIN_MS - 1500) accBuf.shift();
+  while (gyrBuf.length && gyrBuf[0][0] < t - WIN_MS - 1500) gyrBuf.shift();
+}
+function tick() {
+  const now = performance.now();
+  const hz = evtCount / ((now - evtT0) / 1000); $('rate').textContent = isFinite(hz) ? `${hz.toFixed(0)} Hz` : '— Hz';
+  if (!accBuf.length || accBuf[0][0] > now - WIN_MS) { status(`데이터 수집 중… (${Math.max(0, Math.ceil((accBuf.length ? accBuf[0][0] + WIN_MS - now : WIN_MS) / 1000))}초)`); return; }
+  if (!gyrBuf.length) { status('자이로스코프 값이 들어오지 않습니다. 이 기기에서는 정확도가 떨어질 수 있어요.', true); }
+  else status('실시간 인식 중 · 1초마다 최근 5초를 분석');
+  const t0 = now - WIN_MS, n = WIN_MS / 1000 * HAR.FS;
+  const acc = HAR.resample(accBuf.map((s) => s[0]), accBuf.map((s) => s[1]), t0, n);
+  const gyr = gyrBuf.length > 1 ? HAR.resample(gyrBuf.map((s) => s[0]), gyrBuf.map((s) => s[1]), t0, n) : Array.from({ length: n }, () => [0, 0, 0]);
+  classify(acc, gyr);
+}
+async function start() {
+  stopDemo();
+  if (running) return stop();
+  try {
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const res = await DeviceMotionEvent.requestPermission();
+      if (res !== 'granted') { status('센서 권한이 거부되었습니다. 설정에서 허용해 주세요.', true); return; }
+    }
+    if (!('DeviceMotionEvent' in window)) { status('이 기기/브라우저는 모션 센서를 지원하지 않습니다. 데모 재생을 이용하세요.', true); return; }
+    window.addEventListener('devicemotion', onMotion);
+    try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {}
+    running = true; evtCount = 0; evtT0 = performance.now(); smooth = null;
+    $('start').textContent = '정지'; $('demo').disabled = true;
+    timer = setInterval(tick, STEP_MS);
+    setTimeout(() => { if (running && evtCount === 0) status('센서 데이터가 들어오지 않습니다. HTTPS 주소인지, 폰에서 열었는지 확인하세요.', true); }, 2500);
+  } catch (err) { status('센서를 시작할 수 없습니다: ' + err.message, true); }
+}
+function stop() {
+  window.removeEventListener('devicemotion', onMotion); clearInterval(timer);
+  running = false; $('start').textContent = '시작'; $('demo').disabled = false; status('정지됨');
+  wakeLock?.release?.(); wakeLock = null;
+}
+
+// ---------- 데모 재생 (WISDM 실제 데이터) ----------
+function startDemo() {
+  if (demoTimer) return stopDemo();
+  smooth = null; let i = 0;
+  $('demo').textContent = '데모 정지'; $('start').disabled = true;
+  status('데모: WISDM 데이터셋의 실제 센서 기록을 재생 중 (계산은 실시간과 동일)');
+  demoTimer = setInterval(() => {
+    const w = DEMO[i % DEMO.length]; i++;
+    $('rate').textContent = `재생: ${KO[w.label]}`;
+    classify(w.acc, w.gyr);
+  }, STEP_MS);
+}
+function stopDemo() {
+  if (!demoTimer) return;
+  clearInterval(demoTimer); demoTimer = null;
+  $('demo').textContent = '데모 재생'; $('start').disabled = false; status('데모 정지됨');
+}
+$('start').onclick = start;
+$('demo').onclick = startDemo;
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && running) { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (_) {} }
+});
+if (!window.isSecureContext) status('HTTPS가 아니면 폰 센서를 쓸 수 없습니다. 데모 재생은 가능합니다.', true);
+</script>
+</body>
+</html>
