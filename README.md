@@ -1,28 +1,82 @@
 # HAR-ML-Project
 
 ## Project Overview
-Human Activity Recognition using Smartphone and Smartwatch Sensor Data.
+Human Activity Recognition (HAR) using Smartphone and Smartwatch Sensor Data, and an analysis of how feature selection affects classification performance.
 
-- Dataset: WISDM
-- Task: 18-Class Classification
-- Models: Logistic Regression, SVM, Random Forest
+Ajou University, Machine Learning Team Project, Team 3
+TUN LIN (Team Lead), SHWE WUTT MHONE, SHWE YIN MIN OO, 권희석, 강민수
+
+- Dataset: WISDM Smartphone and Smartwatch Activity and Biometrics Dataset
+- Task: 18-class classification (plus 15- and 14-class analyses)
+- Models: Logistic Regression, Support Vector Machine, Random Forest (each trained and evaluated independently)
 - Research Question: How does feature selection affect classification performance and computational efficiency under limited training data?
+  - **Q1 (H1):** Does feature selection maintain performance while improving computational efficiency?
+  - **Q2 (H2):** Is the effect of feature selection stronger when training data is limited?
+
+## Pipeline
+![pipeline](evaluation/figures/fig_pipeline_v2.png)
+
+1. **Feature fusion:** 4 sensors (watch/phone × accelerometer/gyroscope), 91 features each → 364 features
+2. **Data quality check:** the phone-accelerometer files of 6 subjects are copies of subject 1610's file, so they are treated as missing and imputed with the training median
+3. **Subject-wise split:** Train 35 / Validation 7 / Test 8 subjects (18,211 windows)
+4. **Temporal context:** mean and standard deviation over neighboring windows (no labels used)
+5. **Preprocessing → feature selection (SelectKBest) → model**
+6. **HMM smoothing:** decodes window predictions over time, assuming activities persist
+7. **Model selection:** subject-wise 5-fold cross-validation (GroupKFold) on Train+Val (42 subjects). **The test set is evaluated only once.**
+
+## Results (Test Macro F1)
+| Classes | Model | Baseline (91 feat., default) | Fine-tuned (364 feat., CV) | Final (+ context + HMM) |
+|---|---|---|---|---|
+| 18 | Logistic Regression | 0.604 | 0.665 | 0.713 |
+| | Support Vector Machine | 0.625 | 0.703 | 0.780 |
+| | Random Forest | 0.612 | 0.713 | **0.783** |
+| 15 (4 eating merged) | Logistic Regression | 0.658 | 0.744 | 0.796 |
+| | Support Vector Machine | 0.687 | 0.797 | **0.853** |
+| | Random Forest | 0.668 | 0.776 | 0.849 |
+| 14 (eating + drinking merged) | Logistic Regression | 0.676 | 0.769 | 0.823 |
+| | Support Vector Machine | 0.700 | 0.817 | 0.871 |
+| | Random Forest | 0.682 | 0.810 | **0.903** |
+
+- **Final:** mean of 3 runs with the activity order randomly shuffled within each subject. The raw data lists every subject's activities in the same order, so wide temporal context lets a model memorize the order (0.910 → 0.848 once the order is shuffled).
+- **Why 15 and 14 classes:** most errors come from eating soup/chips/pasta/sandwich and drinking. All five are "hand-to-mouth" motions, so wrist and thigh sensors cannot tell what is being eaten. Kept separate, drinking reaches only F1 0.38–0.47.
+- **Random vs subject-wise split** (Random Forest, 364 feat.): 0.896 vs 0.714. Mixing the same people into training and test inflates the score.
+
+### Final model
+**15-class Support Vector Machine (Test Macro F1 0.853).** The 14-class setup scores highest, but telling eating apart from drinking matters in real-life applications, so we chose the 15-class task. Within the 15-class task, the Support Vector Machine is selected by its cross-validation score (0.798 vs Random Forest 0.792), not by its test score. Drinking recognition remains weak and is left as future work. The 18- and 14-class results are reported alongside it.
+
+### Answers to the research question
+| | Logistic Regression | Support Vector Machine | Random Forest |
+|---|---|---|---|
+| H1: performance and efficiency | Supported | Supported (prediction time −27%) | Rejected |
+| H2: limited data | Supported (+0.061 at 25% data) | No consistent trend | Rejected |
+
+→ The effect of feature selection depends on the model.
 
 ## Project Structure
-- `preprocessing/`: Data cleaning, preprocessing, EDA
-- `models/`: Machine learning models
-- `experiments/`: Feature selection and training data size experiments
-- `evaluation/`: Performance evaluation and visualization
+- `data/`: processed datasets (91-feature and 364-feature versions)
+- `preprocessing/`: data cleaning, EDA, subject-wise split, 4-sensor fusion
+- `models/`: Baseline and fine-tuned models for each algorithm
+- `experiments/`: Experiment 1 (feature selection), Experiment 2 (training data size), temporal context + HMM, analyses
+- `evaluation/`: result files, figures, figure scripts
+- `app/`: real-time activity recognition web app (smartphone sensors)
+
+## How to Run
+```bash
+pip install -r requirements.txt
+python models/baseline_91feat.py        # run every script from the repository root
+python models/finetuned_364feat.py
+```
+- Colab code (`*_colab.py`, `colab_*.py`) is split into cells, marked by the `# ===== 셀 N` comments. Run it cell by cell in Colab.
+- Details are in each folder's README.
 
 ## Evaluation Metrics
-- Accuracy
-- Macro F1-score
+- Macro F1-score (primary), Accuracy
 - Training and prediction time
-- Confusion Matrix
+- Confusion matrix, per-class F1
 
 ## Dataset
-WISDM Smartphone and Smartwatch Activity and Biometrics Dataset
+WISDM Smartphone and Smartwatch Activity and Biometrics Dataset (CC BY 4.0)
 https://archive.ics.uci.edu/dataset/507/wisdm+smartphone+and+smartwatch+activity+and+biometrics+dataset
 
 ## Optional Feature
-Real-time activity recognition using a smartwatch.
+Real-time activity recognition on a smartphone (5 activities, subject-wise 10-fold accuracy 0.908). See `app/`.
