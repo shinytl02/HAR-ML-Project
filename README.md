@@ -14,15 +14,35 @@ TUN LIN (Team Lead), SHWE WUTT MHONE, SHWE YIN MIN OO, 권희석, 강민수
   - **Q2 (H2):** Is the effect of feature selection stronger when training data is limited?
 
 ## Pipeline
-![pipeline](evaluation/figures/fig_pipeline_v2.png)
+```mermaid
+%%{init: {'theme': 'neutral'}}%%
+flowchart TB
+    subgraph P["① Data preparation"]
+        direction LR
+        A["WISDM dataset<br/>50 subjects · 18 activities"] --> B["Feature fusion<br/>4 sensors → 364 features"]
+        B --> C["Quality check<br/>duplicate files → NaN"]
+        C --> D["Subject-wise split<br/>Train 35 · Val 7 · Test 8"]
+    end
+    subgraph T["② Training — settings chosen by subject-wise 5-fold CV on 42 subjects"]
+        direction LR
+        E["Temporal context<br/>neighbor-window mean/std"] --> F["Imputation +<br/>standardization"]
+        F --> G["Feature selection<br/>SelectKBest"]
+        G --> M1["Logistic Regression"]
+        G --> M2["Support Vector Machine"]
+        G --> M3["Random Forest"]
+    end
+    subgraph V["③ Post-processing & evaluation — test set (8 subjects) used once"]
+        direction LR
+        H["HMM smoothing<br/>activities persist over time"] --> J["Evaluation<br/>Macro F1 · Accuracy · Time"]
+    end
+    P --> T --> V
+    classDef key fill:#1f3a5f,color:#ffffff,stroke:#1f3a5f
+    class G key
+```
 
-1. **Feature fusion:** 4 sensors (watch/phone × accelerometer/gyroscope), 91 features each → 364 features
-2. **Data quality check:** the phone-accelerometer files of 6 subjects are copies of subject 1610's file, so they are treated as missing and imputed with the training median
-3. **Subject-wise split:** Train 35 / Validation 7 / Test 8 subjects (18,211 windows)
-4. **Temporal context:** mean and standard deviation over neighboring windows (no labels used)
-5. **Preprocessing → feature selection (SelectKBest) → model**
-6. **HMM smoothing:** decodes window predictions over time, assuming activities persist
-7. **Model selection:** subject-wise 5-fold cross-validation (GroupKFold) on Train+Val (42 subjects). **The test set is evaluated only once.**
+- **Feature fusion:** watch/phone × accelerometer/gyroscope, 91 features each.
+- **Quality check:** the phone-accelerometer files of 6 subjects are byte-identical copies of subject 1610's file, so they are set to NaN and imputed with training medians.
+- **Temporal context + HMM smoothing:** activity blocks are shuffled within each subject during evaluation, so no model can memorize the fixed activity order.
 
 ## Results (Test Macro F1)
 | Classes | Model | Baseline (91 feat., default) | Fine-tuned (364 feat., CV) | Final (+ context + HMM) |
